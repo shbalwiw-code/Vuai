@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Studio Pro 3D</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --primary: #6366f1; --secondary: #ec4899; --accent: #eab308; --text: #f8fafc; }
+        body { font-family: 'Cairo', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; overflow-x: hidden; }
+        .container { max-width: 800px; margin: auto; }
+        
+        /* 3D Card Style */
+        .card-3d { 
+            background: var(--card); 
+            border-radius: 20px; 
+            padding: 30px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1); 
+            margin-bottom: 30px; 
+            border: 1px solid rgba(255,255,255,0.05); 
+        }
+        h1 { text-align: center; font-weight: 900; background: linear-gradient(to left, var(--primary), var(--secondary)); -webkit-background-clip: text; color: transparent; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        
+        /* 3D Button Style */
+        .btn-3d { background: linear-gradient(135deg, var(--primary), #4f46e5); color: white; border: none; padding: 15px 25px; font-size: 18px; font-weight: bold; font-family: 'Cairo'; border-radius: 12px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 6px 0 #3730a3, 0 15px 20px rgba(0,0,0,0.4); transition: all 0.1s; margin-top: 20px; }
+        .btn-3d:active { transform: translateY(6px); box-shadow: 0 0px 0 #3730a3, 0 5px 10px rgba(0,0,0,0.4); }
+        .btn-3d.pink { background: linear-gradient(135deg, var(--secondary), #be185d); box-shadow: 0 6px 0 #831843; }
+        
+        label { font-weight: 700; margin-bottom: 10px; display: block; color: #cbd5e1; }
+        input, select, textarea { width: 100%; padding: 15px; border-radius: 12px; border: 2px solid #334155; background: #0f172a; color: #fff; font-family: 'Cairo'; font-size: 16px; box-sizing: border-box; transition: 0.3s; }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 15px rgba(99, 102, 241, 0.3); }
+        
+        .row { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+        .row > div { flex: 1; min-width: 150px; }
+        
+        /* Characters Grid */
+        .char-grid { display: flex; gap: 15px; overflow-x: auto; padding-bottom: 10px; }
+        .char-box { width: 80px; height: 80px; background: #334155; border-radius: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 24px; color: #94a3b8; box-shadow: inset 0 4px 6px rgba(0,0,0,0.3); position: relative; overflow: hidden; flex-shrink: 0; transition: 0.3s; }
+        .char-box:hover { transform: scale(1.05); background: #475569; }
+        .char-box img { width: 100%; height: 100%; object-fit: cover; }
+        .char-name { position: absolute; bottom: 0; background: rgba(0,0,0,0.7); color: white; width: 100%; text-align: center; font-size: 10px; padding: 2px 0; font-weight: bold; }
+        
+        .hidden { display: none !important; }
+        
+        /* Story Styling */
+        #storyOutput { background: #0f172a; padding: 20px; border-radius: 12px; border: 1px solid #334155; font-size: 16px; line-height: 1.8; max-height: 300px; overflow-y: auto; white-space: pre-wrap;}
+        .character-name { color: #000; background: var(--accent); padding: 2px 6px; border-radius: 6px; font-weight: bold; margin-left: 5px; }
+        
+        /* Prompts Styling (الصناديق المنفصلة) */
+        .prompt-container { background: #1e293b; border: 2px solid #334155; border-radius: 12px; margin-bottom: 20px; overflow: hidden; }
+        .prompt-text { padding: 20px; font-family: sans-serif; font-size: 15px; background: #0f172a; color: #38bdf8; direction: ltr; text-align: left; line-height: 1.6; }
+        .prompt-meta { background: #334155; padding: 8px 15px; font-size: 13px; display: flex; justify-content: space-between; color: #cbd5e1; border-top: 1px solid #475569; font-weight: bold; }
+        .prompt-chars { background: #1e293b; padding: 10px 15px; display: flex; gap: 10px; border-top: 1px solid #475569; align-items: center; }
+        .prompt-char-mini { width: 45px; height: 45px; border-radius: 50%; background: #475569; overflow: hidden; border: 2px solid var(--primary); }
+        .prompt-char-mini img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .model-badge { text-align: center; font-size: 13px; color: var(--secondary); margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- القسم الأول: إعدادات القصة -->
+    <div class="card-3d" id="step1">
+        <h1>Meta Auto Studio 🎬</h1>
+        <div class="row">
+            <div><label>المدة الإجمالية (ثواني)</label><input type="number" id="totalDuration" value="15" step="5"></div>
+            <div><label>أبعاد الفيديو</label><select id="aspectRatio"><option value="9:16">طولي 9:16</option><option value="16:9">عرضي 16:9</option></select></div>
+        </div>
+        <label>شخصيات القصة (اضغط لرفع صورة، ومطولاً للتسمية)</label>
+        <div class="char-grid" id="mainCharGrid">
+            <div class="char-box" onclick="uploadChar(this)" data-name="البطل"><span>+</span><div class="char-name">البطل</div></div>
+            <div class="char-box" onclick="uploadChar(this)" data-name="شخصية 2"><span>+</span><div class="char-name">شخصية 2</div></div>
+            <div class="char-box" onclick="uploadChar(this)" data-name="شخصية 3"><span>+</span><div class="char-name">شخصية 3</div></div>
+            <div class="char-box" onclick="uploadChar(this)" data-name="شخصية 4"><span>+</span><div class="char-name">شخصية 4</div></div>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleImg(event)">
+        <label style="margin-top:20px;">وصف القصة المبدئي</label>
+        <textarea id="storyIdea" rows="3" placeholder="مثال: كلب وفيّ يطارد سيارة حمراء..."></textarea>
+        <button class="btn-3d" id="btnGenStory" onclick="generateStory()">📝 توليد السيناريو والحوار</button>
+        <div class="model-badge" id="modelBadge1"></div>
+    </div>
+
+    <!-- القسم الثاني: مراجعة الحوار -->
+    <div class="card-3d hidden" id="step2">
+        <label>السيناريو المُولد (عدل كما تشاء وسيتم تلوين الأسماء)</label>
+        <div id="storyOutput" contenteditable="true" onblur="highlightCharacters()"></div>
+        <button class="btn-3d pink" id="btnGenPrompts" onclick="generatePrompts()">➡️ الموافقة وتوليد المشاهد (البرومبتات)</button>
+        <div class="model-badge" id="modelBadge2"></div>
+    </div>
+
+    <!-- القسم الثالث: أوصاف المشاهد الجاهزة للإنتاج -->
+    <div class="card-3d hidden" id="step3">
+        <label>المشاهد السينمائية (جاهزة للإرسال)</label>
+        <div id="promptsContainer"></div>
+        <button class="btn-3d" style="background: linear-gradient(135deg, #10b981, #059669);" onclick="sendToExtensionAndGo()">🚀 فتح Meta AI وبدء الإنتاج التلقائي</button>
+    </div>
+
+    <!-- القسم الرابع: محرر المونتاج (بعد التحميل) -->
+    <div class="card-3d">
+        <h2 style="text-align:center; color:#ec4899;">محرر الصوتيات والمونتاج</h2>
+        <p style="text-align:center; color:#94a3b8; font-size:14px;">بعد انتهاء الإضافة من التحميل، ارفع ملف Project.zip هنا لإنشاء الصوت</p>
+        <button class="btn-3d" style="background: linear-gradient(135deg, #475569, #1e293b);" onclick="document.getElementById('zipInput').click()">
+            📁 رفع ملف المشروع (ZIP)
+        </button>
+        <input type="file" id="zipInput" accept=".zip" class="hidden" onchange="processMontage(event)">
+        <div id="montageStatus" style="margin-top:15px; text-align:center; font-weight:bold; color:#10b981;"></div>
+    </div>
+</div>
+
+<script>
+    const WORKER_URL = "https://shiny-morning-2ec9.sanimabdellaoui40-3eb.workers.dev";
+    
+    let currentBox = null;
+    let charactersData = {}; 
+    let finalProjectData = {};
+
+    function uploadChar(box) { currentBox = box; document.getElementById('fileInput').click(); }
+    
+    function handleImg(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                currentBox.innerHTML = `<img src="${evt.target.result}"><div class="char-name">${currentBox.dataset.name}</div>`;
+                charactersData[currentBox.dataset.name] = evt.target.result;
+                let timer;
+                currentBox.ontouchstart = currentBox.onmousedown = () => {
+                    timer = setTimeout(() => {
+                        let newName = prompt("اسم الشخصية في القصة:", currentBox.dataset.name);
+                        if(newName && newName.trim() !== "") {
+                            delete charactersData[currentBox.dataset.name];
+                            currentBox.dataset.name = newName;
+                            currentBox.querySelector('.char-name').innerText = newName;
+                            charactersData[newName] = evt.target.result;
+                        }
+                    }, 800);
+                };
+                currentBox.ontouchend = currentBox.onmouseup = () => clearTimeout(timer);
+            }
+            reader.readAsDataURL(file);
+        }
+    }
+
+    async function doFetch(prompt, systemInstruction) {
+        let res = await fetch(`${WORKER_URL}/generate`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt, system: systemInstruction })
+        });
+        let data = await res.json();
+        if (data.error) throw new Error("خطأ السيرفر: " + (data.error.message || JSON.stringify(data.error)));
+        return data;
+    }
+
+    // المرحلة 1: إنشاء قصة حوارية فقط باللغة العربية
+    async function generateStory() {
+        let idea = document.getElementById('storyIdea').value;
+        if(!idea) return alert("الرجاء كتابة وصف الفكرة!");
+        let btn = document.getElementById('btnGenStory');
+        document.getElementById('modelBadge1').innerText = "🧠 جاري كتابة السيناريو والحوار...";
+        btn.disabled = true;
+
+        let sys = `أنت كاتب سيناريو محترف. اكتب حوار القصة فقط باللغة العربية. ممنوع كتابة (رقم المشهد، الثواني، الأبعاد).
+        استخدم الصيغة التالية بدقة: "الاسم: الكلام". وإذا كان هناك راوي اكتب "الراوي: الكلام".
+        أرجع النتيجة كـ JSON صارم هكذا: {"story": "النص بالكامل هنا"}`;
+
+        try {
+            let data = await doFetch(idea, sys);
+            if(!data.story) throw new Error("الذكاء الاصطناعي لم يُرجع القصة بشكل صحيح.");
+            document.getElementById('storyOutput').innerText = data.story;
+            highlightCharacters();
+            document.getElementById('step2').classList.remove('hidden');
+        } catch (e) { alert("❌ حدث خطأ: " + e.message); }
+        finally { btn.disabled = false; document.getElementById('modelBadge1').innerText = ""; }
+    }
+
+    // تلوين أسماء الشخصيات داخل السيناريو
+    function highlightCharacters() {
+        let div = document.getElementById('storyOutput');
+        let text = div.innerText; 
+        let coloredHtml = text.replace(/^([\w\sأ-ي]+):/gm, '<span class="character-name">$1:</span>');
+        div.innerHTML = coloredHtml;
+    }
+
+    // المرحلة 2: إنشاء برومبتات إنجليزية طويلة جداً في صناديق منفصلة
+    async function generatePrompts() {
+        let story = document.getElementById('storyOutput').innerText;
+        let dur = parseInt(document.getElementById('totalDuration').value);
+        let ar = document.getElementById('aspectRatio').value;
+        let numScenes = Math.ceil(dur / 5);
+        let btn = document.getElementById('btnGenPrompts');
+        
+        document.getElementById('modelBadge2').innerText = "🎥 جاري الإخراج السينمائي وكتابة فقرات مفصلة (قد يستغرق بضع ثواني)...";
+        btn.disabled = true;
+
+        let sys = `You are a professional film director and expert AI video prompt engineer.
+        Analyze the provided Arabic story and split it into exactly ${numScenes} consecutive scenes.
+        For EACH scene, you MUST write a VERY LONG, HIGHLY DETAILED paragraph in English.
+        Include extreme details: cinematic camera angles, lighting conditions, atmosphere, environment, hyper-realistic character descriptions, and specific actions.
+        Each prompt must be a massive paragraph (at least 60-100 words).
+        At the very end of each prompt text, append exactly: Aspect Ratio ${ar}.
+        
+        Return ONLY a strict JSON object following this exact structure without any extra markdown:
+        {
+          "prompts": [
+            {
+              "text": "The extremely detailed English paragraph goes here...",
+              "chars_used": ["اسم الشخصية من القصة باللغة العربية إن وجدت"]
+            }
+          ]
+        }`;
+
+        try {
+            let data = await doFetch(story, sys);
+            
+            if (!data || !data.prompts || !Array.isArray(data.prompts)) {
+                throw new Error("خطأ في تنسيق الاستجابة من الذكاء الاصطناعي.");
+            }
+
+            finalProjectData = { metadata: { duration: dur, aspect_ratio: ar }, story: story, scenes: data.prompts };
+            
+            // حفظ البيانات محلياً في الـ window والـ localStorage ليسهل على الإضافة قراءتها فوراً
+            window.finalProjectData = finalProjectData;
+            localStorage.setItem("projectData", JSON.stringify(finalProjectData));
+
+            renderPrompts(data.prompts, dur, ar);
+            document.getElementById('step3').classList.remove('hidden');
+        } catch (e) { alert("❌ حدث خطأ: " + e.message); console.error(e); }
+        finally { btn.disabled = false; document.getElementById('modelBadge2').innerText = ""; }
+    }
+
+    // رسم صناديق البرومبتات
+    function renderPrompts(prompts, dur, ar) {
+        let container = document.getElementById('promptsContainer');
+        container.innerHTML = "";
+        prompts.forEach((scene, index) => {
+            let charsHtml = '';
+            if(scene.chars_used) {
+                scene.chars_used.forEach(cName => {
+                    if(charactersData[cName]) {
+                        charsHtml += `<div class="prompt-char-mini"><img src="${charactersData[cName]}" title="${cName}"></div>`;
+                    }
+                });
+            }
+            if(charsHtml === '') charsHtml = '<span style="color:#64748b; font-size:12px;">لا توجد شخصيات مرفوعة لهذا المشهد</span>';
+
+            container.innerHTML += `
+            <div class="prompt-container">
+                <div class="prompt-text" contenteditable="true">${scene.text}</div>
+                <div class="prompt-meta">
+                    <span>🎬 مشهد ${index + 1}</span>
+                    <span>⏱️ 5 ثواني</span>
+                    <span>📐 ${ar}</span>
+                    <span>📺 جودة عالية</span>
+                </div>
+                <div class="prompt-chars">
+                    <span style="color:#94a3b8; font-size:12px; font-weight:bold;">الشخصيات:</span>
+                    ${charsHtml}
+                </div>
+            </div>`;
+        });
+    }
+
+    // نقل البيانات فوراً في الخلفية وفتح موقع Meta AI
+    function sendToExtensionAndGo() {
+        let promptBoxes = document.querySelectorAll('.prompt-text');
+        promptBoxes.forEach((box, i) => {
+            if(finalProjectData.scenes[i]) {
+                finalProjectData.scenes[i].text = box.innerText;
+            }
+        });
+
+        // 1. تحديث البيانات محلياً في الذاكرة
+        window.finalProjectData = finalProjectData;
+        localStorage.setItem("projectData", JSON.stringify(finalProjectData));
+
+        // 2. بث البيانات للإضافة
+        window.postMessage({ type: "SEND_TO_STUDIO_EXT", data: finalProjectData }, "*");
+        
+        // 3. فتح موقع Meta AI بعد 500 مللي ثانية
+        setTimeout(() => {
+            window.open("https://www.meta.ai/", "_blank");
+        }, 500);
+    }
+
+    // توليد الصوت ودمجه بعد رفع المشروع النهائي (ZIP)
+    async function processMontage(e) {
+        let file = e.target.files[0];
+        if(!file) return;
+        let status = document.getElementById('montageStatus');
+        status.innerText = "⏳ جاري قراءة المشروع...";
+        
+        try {
+            let zip = new JSZip();
+            let contents = await zip.loadAsync(file);
+            let metaFile = contents.file("metadata.json");
+            
+            if(!metaFile) throw new Error("ملف المشروع metadata غير موجود");
+            let metadata = JSON.parse(await metaFile.async("string"));
+            
+            status.innerText = "🔊 جاري توليد الفويس أوفر من ElevenLabs...";
+            
+            let audioRes = await fetch(`${WORKER_URL}/generate-audio`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: metadata.story })
+            });
+            
+            if(!audioRes.ok) throw new Error("فشل توليد الصوت");
+            
+            let audioBlob = await audioRes.blob();
+            let audioUrl = URL.createObjectURL(audioBlob);
+            
+            status.innerHTML = `
+                ✅ اكتمل إنشاء الصوت للقصة!<br>
+                <audio controls src="${audioUrl}" style="margin-top:15px; width:100%; border-radius:8px;"></audio>
+            `;
+        } catch (err) {
+            status.innerText = "❌ خطأ: " + err.message;
+        }
+    }
+</script>
+</body>
+</html>
